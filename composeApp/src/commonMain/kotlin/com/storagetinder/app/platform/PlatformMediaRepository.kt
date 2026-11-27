@@ -10,7 +10,9 @@ import com.storagetinder.app.model.MediaItem
 enum class HapticKind {
     THRESHOLD_TICK,
     SWIPE_KEEP,
-    SWIPE_TRASH
+    SWIPE_TRASH,
+    UI_TAP,
+    DESTRUCTIVE_CONFIRM
 }
 
 expect class PlatformMediaRepository {

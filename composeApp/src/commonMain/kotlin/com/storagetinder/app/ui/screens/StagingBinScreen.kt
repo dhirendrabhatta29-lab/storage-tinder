@@ -47,12 +47,14 @@ import com.storagetinder.app.engine.SessionUiState
 import com.storagetinder.app.model.MediaItem
 import com.storagetinder.app.model.MediaType
 import com.storagetinder.app.model.formatByteSize
+import com.storagetinder.app.platform.HapticKind
 import com.storagetinder.app.ui.components.LiquidGlassPanel
 import com.storagetinder.app.ui.theme.LocalExtendedColors
 
 @Composable
 fun StagingBinScreen(
     state: SessionUiState,
+    onHaptic: (HapticKind) -> Unit = {},
     onRestoreItem: (MediaItem) -> Unit,
     onRestoreAll: () -> Unit,
     onDeletePermanently: () -> Unit,
@@ -98,7 +100,10 @@ fun StagingBinScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         OutlinedButton(
-                            onClick = onRestoreAll,
+                            onClick = {
+                                onHaptic(HapticKind.SWIPE_KEEP)
+                                onRestoreAll()
+                            },
                             enabled = !state.isDeleting,
                             shape = MaterialTheme.shapes.small,
                             modifier = Modifier.weight(1f)
@@ -113,7 +118,10 @@ fun StagingBinScreen(
                         }
 
                         Button(
-                            onClick = { showConfirmDialog = true },
+                            onClick = {
+                                onHaptic(HapticKind.DESTRUCTIVE_CONFIRM)
+                                showConfirmDialog = true
+                            },
                             enabled = !state.isDeleting,
                             shape = MaterialTheme.shapes.small,
                             colors = ButtonDefaults.buttonColors(
@@ -167,7 +175,10 @@ fun StagingBinScreen(
                 items(state.stagingBin, key = { it.id }) { item ->
                     BinMediaTile(
                         item = item,
-                        onRestore = { onRestoreItem(item) }
+                        onRestore = {
+                            onHaptic(HapticKind.UI_TAP)
+                            onRestoreItem(item)
+                        }
                     )
                 }
             }
@@ -193,6 +204,7 @@ fun StagingBinScreen(
             confirmButton = {
                 Button(
                     onClick = {
+                        onHaptic(HapticKind.DESTRUCTIVE_CONFIRM)
                         showConfirmDialog = false
                         onDeletePermanently()
                     },

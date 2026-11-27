@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.storagetinder.app.platform.HapticKind
 import com.storagetinder.app.ui.components.LiquidGlassPanel
 import com.storagetinder.app.ui.theme.LocalExtendedColors
 import com.storagetinder.app.ui.theme.ThemeCategory
@@ -36,6 +37,7 @@ import com.storagetinder.app.ui.theme.ThemePreset
 fun ThemesScreen(
     selectedPreset: ThemePreset,
     darkTheme: Boolean,
+    onHaptic: (HapticKind) -> Unit = {},
     onSelectPreset: (ThemePreset) -> Unit,
     onToggleDarkTheme: (Boolean) -> Unit,
     modifier: Modifier = Modifier
@@ -70,7 +72,10 @@ fun ThemesScreen(
                         }
                         Switch(
                             checked = darkTheme,
-                            onCheckedChange = onToggleDarkTheme
+                            onCheckedChange = {
+                                onHaptic(HapticKind.UI_TAP)
+                                onToggleDarkTheme(it)
+                            }
                         )
                     }
                 }
@@ -91,7 +96,10 @@ fun ThemesScreen(
                 ThemeTile(
                     preset = preset,
                     isSelected = preset == selectedPreset,
-                    onClick = { onSelectPreset(preset) }
+                    onClick = {
+                        onHaptic(HapticKind.UI_TAP)
+                        onSelectPreset(preset)
+                    }
                 )
             }
         }

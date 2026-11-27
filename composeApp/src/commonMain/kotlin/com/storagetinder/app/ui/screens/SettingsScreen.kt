@@ -26,12 +26,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.storagetinder.app.engine.SessionUiState
+import com.storagetinder.app.platform.HapticKind
 import com.storagetinder.app.ui.components.LiquidGlassPanel
 import com.storagetinder.app.ui.theme.LocalExtendedColors
 
 @Composable
 fun SettingsScreen(
     state: SessionUiState,
+    onHaptic: (HapticKind) -> Unit = {},
     onToggleRememberFolders: (Boolean) -> Unit,
     onToggleRootMode: (Boolean) -> Unit,
     onToggleHaptics: (Boolean) -> Unit,
@@ -60,7 +62,10 @@ fun SettingsScreen(
                 description = "Keep attached folders saved across app restarts (recommended ON for mobile, optional on PC).",
                 checked = state.rememberFolders,
                 accentBorder = if (state.rememberFolders) MaterialTheme.colorScheme.primary else null,
-                onCheckedChange = onToggleRememberFolders
+                onCheckedChange = {
+                    onHaptic(HapticKind.UI_TAP)
+                    onToggleRememberFolders(it)
+                }
             )
         }
         if (state.supportsRootAccess) {
@@ -82,7 +87,10 @@ fun SettingsScreen(
                     description = "Prompts su for silent batch permanent deletion without Android Scoped Storage dialogs and scans protected folders like Android/media.",
                     checked = state.rootModeEnabled,
                     accentBorder = if (state.rootModeEnabled) extended.keepAccent else null,
-                    onCheckedChange = onToggleRootMode
+                    onCheckedChange = {
+                        onHaptic(HapticKind.UI_TAP)
+                        onToggleRootMode(it)
+                    }
                 )
             }
         }
@@ -98,9 +106,12 @@ fun SettingsScreen(
                 icon = Icons.Outlined.Vibration,
                 eyebrow = "TACTILE FEEDBACK",
                 title = "swipe haptics",
-                description = "Triggers crisp haptic pulses when crossing the swipe threshold and committing Keep or Trash.",
+                description = "Single-stage tactile feedback across swipes, switches, and bin actions.",
                 checked = state.hapticsEnabled,
-                onCheckedChange = onToggleHaptics
+                onCheckedChange = { enabled ->
+                    onToggleHaptics(enabled)
+                    if (enabled) onHaptic(HapticKind.UI_TAP)
+                }
             )
         }
 
@@ -118,7 +129,10 @@ fun SettingsScreen(
                     title = "auto-play videos in deck",
                     description = "Plays videos directly inside the swipe card without leaving the app.",
                     checked = state.autoPlayVideos,
-                    onCheckedChange = onToggleAutoPlayVideos
+                    onCheckedChange = {
+                        onHaptic(HapticKind.UI_TAP)
+                        onToggleAutoPlayVideos(it)
+                    }
                 )
                 SettingToggleTile(
                     icon = Icons.Outlined.VideoSettings,
@@ -126,7 +140,10 @@ fun SettingsScreen(
                     title = "mute videos by default",
                     description = "Start inline videos muted; tap the sound pill on the card anytime to unmute.",
                     checked = state.muteVideosByDefault,
-                    onCheckedChange = onToggleMuteVideos
+                    onCheckedChange = {
+                        onHaptic(HapticKind.UI_TAP)
+                        onToggleMuteVideos(it)
+                    }
                 )
             }
         }

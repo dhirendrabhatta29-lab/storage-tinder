@@ -84,6 +84,9 @@ fun StorageTinderApp(
     var darkTheme by remember { mutableStateOf(initialDarkTheme) }
     val snackbarHostState = remember { SnackbarHostState() }
     val platformHaptics = rememberPlatformHaptics()
+    val fireHaptic: (HapticKind) -> Unit = { kind ->
+        if (state.hapticsEnabled) platformHaptics(kind)
+    }
 
     LaunchedEffect(Unit) {
         sessionManager.initializeSession()
@@ -123,7 +126,10 @@ fun StorageTinderApp(
                     MetroPivotHeader(
                         activePivot = activePivot,
                         binCount = state.stagingBin.size,
-                        onSelectPivot = { activePivot = it },
+                        onSelectPivot = {
+                            if (it != activePivot) fireHaptic(HapticKind.THRESHOLD_TICK)
+                            activePivot = it
+                        },
                         modifier = Modifier.statusBarsPadding()
                     )
                 },
@@ -136,17 +142,26 @@ fun StorageTinderApp(
                         binCount = state.stagingBin.size,
                         keepColor = extended.keepAccent,
                         trashColor = extended.trashAccent,
-                        onUndo = { sessionManager.undoLastSwipe() },
+                        onUndo = {
+                            fireHaptic(HapticKind.UI_TAP)
+                            sessionManager.undoLastSwipe()
+                        },
                         onTrash = {
-                            if (state.hapticsEnabled) platformHaptics(HapticKind.SWIPE_TRASH)
+                            fireHaptic(HapticKind.SWIPE_TRASH)
                             sessionManager.swipeLeft()
                         },
-                        onReshuffle = { sessionManager.reshuffleDeck() },
+                        onReshuffle = {
+                            fireHaptic(HapticKind.UI_TAP)
+                            sessionManager.reshuffleDeck()
+                        },
                         onKeep = {
-                            if (state.hapticsEnabled) platformHaptics(HapticKind.SWIPE_KEEP)
+                            fireHaptic(HapticKind.SWIPE_KEEP)
                             sessionManager.swipeRight()
                         },
-                        onOpenBin = { activePivot = MetroPivot.BIN }
+                        onOpenBin = {
+                            fireHaptic(HapticKind.UI_TAP)
+                            activePivot = MetroPivot.BIN
+                        }
                     )
                 }
             ) { innerPadding ->
@@ -184,6 +199,7 @@ fun StorageTinderApp(
 
                             MetroPivot.BIN -> StagingBinScreen(
                                 state = state,
+                                onHaptic = fireHaptic,
                                 onRestoreItem = { sessionManager.restoreFromBin(it) },
                                 onRestoreAll = { sessionManager.restoreAllFromBin() },
                                 onDeletePermanently = { sessionManager.emptyBinPermanently() }
@@ -192,12 +208,14 @@ fun StorageTinderApp(
                             MetroPivot.THEMES -> ThemesScreen(
                                 selectedPreset = themePreset,
                                 darkTheme = darkTheme,
+                                onHaptic = fireHaptic,
                                 onSelectPreset = { themePreset = it },
                                 onToggleDarkTheme = { darkTheme = it }
                             )
 
                             MetroPivot.SETTINGS -> SettingsScreen(
                                 state = state,
+                                onHaptic = fireHaptic,
                                 onToggleRememberFolders = { sessionManager.toggleRememberFolders(it) },
                                 onToggleRootMode = { sessionManager.toggleRootMode(it) },
                                 onToggleHaptics = { sessionManager.toggleHaptics(it) },

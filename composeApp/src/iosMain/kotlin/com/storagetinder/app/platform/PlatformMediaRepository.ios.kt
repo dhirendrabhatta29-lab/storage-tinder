@@ -224,9 +224,9 @@ actual fun rememberPlatformHaptics(): (HapticKind) -> Unit {
     return remember {
         { kind ->
             val style = when (kind) {
-                HapticKind.THRESHOLD_TICK -> UIImpactFeedbackStyle.UIImpactFeedbackStyleLight
+                HapticKind.THRESHOLD_TICK, HapticKind.UI_TAP -> UIImpactFeedbackStyle.UIImpactFeedbackStyleLight
                 HapticKind.SWIPE_KEEP -> UIImpactFeedbackStyle.UIImpactFeedbackStyleMedium
-                HapticKind.SWIPE_TRASH -> UIImpactFeedbackStyle.UIImpactFeedbackStyleHeavy
+                HapticKind.SWIPE_TRASH, HapticKind.DESTRUCTIVE_CONFIRM -> UIImpactFeedbackStyle.UIImpactFeedbackStyleHeavy
             }
             val generator = UIImpactFeedbackGenerator(style = style)
             generator.prepare()
