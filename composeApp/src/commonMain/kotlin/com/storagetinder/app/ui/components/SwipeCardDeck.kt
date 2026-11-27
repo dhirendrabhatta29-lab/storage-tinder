@@ -254,209 +254,191 @@ private fun MediaSwipeCard(
             .build()
     }
 
-    val borderBrush = when {
-        keepProgress > 0.18f -> Brush.linearGradient(
-            listOf(keepColor.copy(alpha = keepProgress), keepColor.copy(alpha = keepProgress * 0.5f))
-        )
-        trashProgress > 0.18f -> Brush.linearGradient(
-            listOf(trashColor.copy(alpha = trashProgress), trashColor.copy(alpha = trashProgress * 0.5f))
-        )
-        else -> Brush.linearGradient(
-            listOf(extended.glassBorderTop, extended.glassBorderBottom)
-        )
+    val activeBorder = when {
+        keepProgress > 0.18f -> BorderStroke(2.dp, keepColor.copy(alpha = keepProgress))
+        trashProgress > 0.18f -> BorderStroke(2.dp, trashColor.copy(alpha = trashProgress))
+        else -> null
     }
 
-    Surface(
-        modifier = modifier,
-        shape = shape,
-        color = Color.Black.copy(alpha = 0.72f),
-        border = BorderStroke(1.5.dp, borderBrush),
-        shadowElevation = 10.dp
-    ) {
-        Box(modifier = Modifier.fillMaxSize().clip(shape)) {
-            if (item.type == MediaType.IMAGE && !imageFailed) {
-                // Soft blurred ambient fill so uncropped Fit photos have zero harsh black bars
-                AsyncImage(
-                    model = imageRequest,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .blur(26.dp)
-                        .alpha(0.55f)
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.28f))
-                )
-                // Full uncropped image
-                AsyncImage(
-                    model = imageRequest,
-                    contentDescription = item.name,
-                    contentScale = ContentScale.Fit,
-                    onError = { imageFailed = true },
-                    modifier = Modifier.fillMaxSize()
-                )
-            } else if (item.type == MediaType.VIDEO) {
-                PlatformVideoPlayer(
-                    pathOrUri = item.pathOrUri,
-                    isPlaying = isPlaying,
-                    isMuted = isMuted,
-                    onOpenExternally = onOpenExternally,
-                    modifier = Modifier.fillMaxSize()
-                )
+    Column(modifier = modifier) {
+        // Pure, unobstructed media canvas with zero resting glass border
+        Surface(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            shape = shape,
+            color = Color.Black.copy(alpha = 0.45f),
+            border = activeBorder,
+            shadowElevation = 0.dp
+        ) {
+            Box(modifier = Modifier.fillMaxSize().clip(shape)) {
+                if (item.type == MediaType.IMAGE && !imageFailed) {
+                    AsyncImage(
+                        model = imageRequest,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .blur(28.dp)
+                            .alpha(0.50f)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.24f))
+                    )
+                    AsyncImage(
+                        model = imageRequest,
+                        contentDescription = item.name,
+                        contentScale = ContentScale.Fit,
+                        onError = { imageFailed = true },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else if (item.type == MediaType.VIDEO) {
+                    PlatformVideoPlayer(
+                        pathOrUri = item.pathOrUri,
+                        isPlaying = isPlaying,
+                        isMuted = isMuted,
+                        onOpenExternally = onOpenExternally,
+                        modifier = Modifier.fillMaxSize()
+                    )
 
-                // Floating liquid glass video controls
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    GlassCircleControl(
-                        onClick = { isPlaying = !isPlaying }
-                    ) {
-                        Icon(
-                            imageVector = if (isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
-                            contentDescription = if (isPlaying) "Pause" else "Play",
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    GlassCircleControl(
-                        onClick = { isMuted = !isMuted }
-                    ) {
-                        Icon(
-                            imageVector = if (isMuted) Icons.AutoMirrored.Outlined.VolumeOff else Icons.AutoMirrored.Outlined.VolumeUp,
-                            contentDescription = if (isMuted) "Unmute" else "Mute",
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    GlassCircleControl(
-                        onClick = onOpenExternally
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                            contentDescription = "Open externally",
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-            } else {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.BrokenImage,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(56.dp)
-                        )
-                        Text(
-                            text = "PREVIEW UNAVAILABLE",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-
-            // Bottom Liquid Glass Metadata Pill
-            LiquidGlassPanel(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(12.dp),
-                shape = RoundedCornerShape((extended.cardCornerRadius - 6.dp).coerceAtLeast(8.dp)),
-                backgroundColor = Color.Black.copy(alpha = 0.48f)
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(MaterialTheme.colorScheme.primary)
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                        ) {
-                            Text(
-                                text = item.type.name,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimary
+                        GlassCircleControl(onClick = { isPlaying = !isPlaying }) {
+                            Icon(
+                                imageVector = if (isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                                contentDescription = if (isPlaying) "Pause" else "Play",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
+                        GlassCircleControl(onClick = { isMuted = !isMuted }) {
+                            Icon(
+                                imageVector = if (isMuted) Icons.AutoMirrored.Outlined.VolumeOff else Icons.AutoMirrored.Outlined.VolumeUp,
+                                contentDescription = if (isMuted) "Unmute" else "Mute",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        GlassCircleControl(onClick = onOpenExternally) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                                contentDescription = "Open externally",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.BrokenImage,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(56.dp)
+                            )
+                            Text(
+                                text = "PREVIEW UNAVAILABLE",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                // KEEP / TRASH Liquid Stamp Overlays
+                if (keepProgress > 0.05f) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(20.dp)
+                            .alpha(keepProgress)
+                            .border(2.5.dp, keepColor, MaterialTheme.shapes.small)
+                            .background(keepColor.copy(alpha = 0.24f), MaterialTheme.shapes.small)
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
                         Text(
-                            text = "${item.folderName.uppercase()} · ${formatByteSize(item.sizeBytes)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.85f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            text = "KEEP",
+                            color = keepColor,
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 2.sp
                         )
                     }
-                    Spacer(Modifier.height(1.dp))
-                    Text(
-                        text = item.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                }
+
+                if (trashProgress > 0.05f) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(20.dp)
+                            .alpha(trashProgress)
+                            .border(2.5.dp, trashColor, MaterialTheme.shapes.small)
+                            .background(trashColor.copy(alpha = 0.24f), MaterialTheme.shapes.small)
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = "TRASH",
+                            color = trashColor,
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 2.sp
+                        )
+                    }
                 }
             }
+        }
 
-            // KEEP / TRASH Liquid Stamp Overlays
-            if (keepProgress > 0.05f) {
+        // Borderless metadata caption below the image so media is never obstructed
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(20.dp)
-                        .alpha(keepProgress)
-                        .border(2.5.dp, keepColor, MaterialTheme.shapes.small)
-                        .background(keepColor.copy(alpha = 0.24f), MaterialTheme.shapes.small)
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(MaterialTheme.colorScheme.primary)
+                        .padding(horizontal = 7.dp, vertical = 2.dp)
                 ) {
                     Text(
-                        text = "KEEP",
-                        color = keepColor,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 2.sp
+                        text = item.type.name,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimary
                     )
                 }
+                Text(
+                    text = "${item.folderName.uppercase()} · ${formatByteSize(item.sizeBytes)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
-
-            if (trashProgress > 0.05f) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(20.dp)
-                        .alpha(trashProgress)
-                        .border(2.5.dp, trashColor, MaterialTheme.shapes.small)
-                        .background(trashColor.copy(alpha = 0.24f), MaterialTheme.shapes.small)
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                ) {
-                    Text(
-                        text = "TRASH",
-                        color = trashColor,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 2.sp
-                    )
-                }
-            }
+            Text(
+                text = item.name,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

@@ -146,8 +146,7 @@ fun StorageTinderApp(
                             if (state.hapticsEnabled) platformHaptics(HapticKind.SWIPE_KEEP)
                             sessionManager.swipeRight()
                         },
-                        onOpenBin = { activePivot = MetroPivot.BIN },
-                        modifier = Modifier.navigationBarsPadding()
+                        onOpenBin = { activePivot = MetroPivot.BIN }
                     )
                 }
             ) { innerPadding ->
@@ -312,19 +311,21 @@ private fun MetroApplicationBar(
     onOpenBin: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f)
     ) {
-        LiquidGlassPanel(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(28.dp)
-        ) {
+        Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(0.5.dp)
+                    .background(Color.White.copy(alpha = 0.08f))
+            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = 12.dp, vertical = 11.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {

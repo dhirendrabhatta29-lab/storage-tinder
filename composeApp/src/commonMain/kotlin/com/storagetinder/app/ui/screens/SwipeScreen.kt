@@ -99,47 +99,46 @@ fun SwipeScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 18.dp),
+                .padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (state.totalInSession > 0) {
                 val progress = state.reviewedCount.toFloat() / state.totalInSession.coerceAtLeast(1)
-                LiquidGlassPanel(
+                Column(
                     modifier = Modifier
                         .widthIn(max = 560.dp)
-                        .fillMaxWidth(),
-                    shape = MaterialTheme.shapes.small
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp)
                 ) {
-                    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "${state.reviewedCount} / ${state.totalInSession} REVIEWED · SHUFFLED",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = "BIN: ${state.stagingBin.size} (${formatByteSize(state.stagedBytes)})",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (state.stagingBin.isNotEmpty()) {
-                                    extended.trashAccent
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                            )
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        LinearProgressIndicator(
-                            progress = { progress.coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth().height(3.dp),
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${state.reviewedCount} / ${state.totalInSession} · shuffled",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+                        )
+                        Text(
+                            text = "bin ${state.stagingBin.size} (${formatByteSize(state.stagedBytes)})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (state.stagingBin.isNotEmpty()) {
+                                extended.trashAccent
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+                            }
                         )
                     }
+                    Spacer(Modifier.height(6.dp))
+                    LinearProgressIndicator(
+                        progress = { progress.coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth().height(2.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+                    )
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
             }
 
             Box(
