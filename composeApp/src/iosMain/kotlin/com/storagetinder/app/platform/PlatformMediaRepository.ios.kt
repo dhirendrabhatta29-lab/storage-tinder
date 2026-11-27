@@ -44,6 +44,7 @@ actual class PlatformMediaRepository {
 
     actual suspend fun pickFolder(): FolderSource? = null
 
+    @OptIn(ExperimentalForeignApi::class)
     actual suspend fun scanFolders(folders: List<FolderSource>): List<MediaItem> =
         withContext(Dispatchers.Default) {
             val fileManager = NSFileManager.defaultManager
