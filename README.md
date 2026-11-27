@@ -87,9 +87,9 @@ Pre-built packages for **Android, Windows, macOS, and iOS** are published automa
 
 | Platform | Package Artifact | How to Install |
 | :--- | :--- | :--- |
-| **Android** | `StorageTinder-android-debug.apk` / `StorageTinder-android-release-unsigned.apk` | Download `.apk` on your Android device (API 26+) and install (enable *Install unknown apps* if prompted). |
-| **Windows** | `StorageTinder-1.0.0.msi` & `StorageTinder-windows-portable.zip` | Run the `.msi` installer or extract the portable `.zip` and launch `StorageTinder.exe`. |
-| **macOS** | `StorageTinder-1.0.0.dmg` | Open the `.dmg` and drag **StorageTinder** into `Applications`. |
+| **Android** | `StorageTinder-android-release.apk` (signed) / `StorageTinder-android-debug.apk` | Download `.apk` on your Android device (API 26+) and install (enable *Install unknown apps* if prompted). |
+| **Windows** | `StorageTinder-<version>.msi` & `StorageTinder-windows-portable.zip` | Run the `.msi` installer or extract the portable `.zip` and launch `StorageTinder.exe`. |
+| **macOS** | `StorageTinder-<version>.dmg` | Open the `.dmg` and drag **StorageTinder** into `Applications`. |
 | **iOS** | `StorageTinder-ios-xcframework.zip` | Extract `ComposeApp.xcframework` + `iosApp/`, open in Xcode on macOS, link `ComposeApp.xcframework`, and deploy to simulator or device. |
 
 ---

@@ -28,14 +28,31 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
+      - name: Decode Android Release Keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/storagetinder-release.jks"
+            echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/storagetinder-release.jks" >> "$GITHUB_ENV"
+          fi
+
       - name: Build Android Debug & Release APKs
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: ./gradlew :composeApp:assembleDebug :composeApp:assembleRelease
 
       - name: Stage Android artifacts
         run: |
           mkdir -p dist-android
           cp composeApp/build/outputs/apk/debug/composeApp-debug.apk dist-android/StorageTinder-android-debug.apk
-          cp composeApp/build/outputs/apk/release/composeApp-release-unsigned.apk dist-android/StorageTinder-android-release-unsigned.apk
+          if [ -f composeApp/build/outputs/apk/release/composeApp-release.apk ]; then
+            cp composeApp/build/outputs/apk/release/composeApp-release.apk dist-android/StorageTinder-android-release.apk
+          elif [ -f composeApp/build/outputs/apk/release/composeApp-release-unsigned.apk ]; then
+            cp composeApp/build/outputs/apk/release/composeApp-release-unsigned.apk dist-android/StorageTinder-android-release-unsigned.apk
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
