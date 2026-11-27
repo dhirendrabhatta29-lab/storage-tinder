@@ -1,7 +1,18 @@
 package com.storagetinder.app.platform
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.interop.UIKitView
 import com.storagetinder.app.model.DeleteResult
 import com.storagetinder.app.model.FolderSource
 import com.storagetinder.app.model.MediaItem
@@ -11,9 +22,15 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import platform.AVFoundation.AVPlayer
+import platform.AVFoundation.muted
+import platform.AVFoundation.pause
+import platform.AVFoundation.play
+import platform.AVKit.AVPlayerViewController
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileSize
 import platform.Foundation.NSURL
+import platform.Foundation.NSUserDefaults
 import platform.Photos.PHAsset
 import platform.Photos.PHAssetChangeRequest
 import platform.Photos.PHAssetMediaTypeImage
@@ -23,9 +40,46 @@ import platform.Photos.PHAuthorizationStatusAuthorized
 import platform.Photos.PHAuthorizationStatusLimited
 import platform.Photos.PHFetchOptions
 import platform.Photos.PHPhotoLibrary
+import platform.UIKit.UIImpactFeedbackGenerator
+import platform.UIKit.UIImpactFeedbackStyle
 import kotlin.coroutines.resume
 
 actual class PlatformMediaRepository {
+
+    actual val supportsRootAccess: Boolean = false
+    actual val defaultRememberFolders: Boolean = true
+
+    actual fun isRememberFoldersEnabled(): Boolean {
+        val defaults = NSUserDefaults.standardUserDefaults
+        return if (defaults.objectForKey("remember_folders") == null) {
+            defaultRememberFolders
+        } else {
+            defaults.boolForKey("remember_folders")
+        }
+    }
+
+    actual fun setRememberFoldersEnabled(enabled: Boolean) {
+        NSUserDefaults.standardUserDefaults.setBool(enabled, forKey = "remember_folders")
+    }
+
+    actual fun loadSavedFolders(): List<FolderSource> {
+        val raw = NSUserDefaults.standardUserDefaults.stringForKey("saved_folders") ?: return emptyList()
+        return raw.lines()
+            .filter { it.isNotBlank() }
+            .mapNotNull { line ->
+                val parts = line.split('\t')
+                if (parts.size >= 3) {
+                    FolderSource(id = parts[0], name = parts[1], pathOrUri = parts[2])
+                } else null
+            }
+    }
+
+    actual fun saveFolders(folders: List<FolderSource>) {
+        val encoded = folders.joinToString("\n") { f ->
+            "${f.id.replace('\t', ' ')}\t${f.name.replace('\t', ' ')}\t${f.pathOrUri.replace('\t', ' ')}"
+        }
+        NSUserDefaults.standardUserDefaults.setObject(encoded, forKey = "saved_folders")
+    }
 
     actual suspend fun hasFullStorageAccess(): Boolean {
         val status = PHPhotoLibrary.authorizationStatus()
@@ -41,6 +95,12 @@ actual class PlatformMediaRepository {
                 )
             }
         }
+
+    actual suspend fun checkAndRequestRootAccess(): Boolean = false
+
+    actual fun setRootModeEnabled(enabled: Boolean) {
+        // Not applicable on iOS
+    }
 
     actual suspend fun pickFolder(): FolderSource? = null
 
@@ -152,9 +212,74 @@ actual class PlatformMediaRepository {
         }
 
     actual fun openExternally(item: MediaItem) {
-        // iOS preview handled inline
+        // Handled inline
     }
 }
 
 @Composable
 actual fun platformDynamicColorScheme(darkTheme: Boolean): ColorScheme? = null
+
+@Composable
+actual fun rememberPlatformHaptics(): (HapticKind) -> Unit {
+    return remember {
+        { kind ->
+            val style = when (kind) {
+                HapticKind.THRESHOLD_TICK -> UIImpactFeedbackStyle.UIImpactFeedbackStyleLight
+                HapticKind.SWIPE_KEEP -> UIImpactFeedbackStyle.UIImpactFeedbackStyleMedium
+                HapticKind.SWIPE_TRASH -> UIImpactFeedbackStyle.UIImpactFeedbackStyleHeavy
+            }
+            val generator = UIImpactFeedbackGenerator(style = style)
+            generator.prepare()
+            generator.impactOccurred()
+        }
+    }
+}
+
+@OptIn(ExperimentalForeignApi::class)
+@Composable
+actual fun PlatformVideoPlayer(
+    pathOrUri: String,
+    isPlaying: Boolean,
+    isMuted: Boolean,
+    onOpenExternally: () -> Unit,
+    modifier: Modifier
+) {
+    if (!pathOrUri.startsWith("/") && !pathOrUri.startsWith("file://")) {
+        Box(
+            modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "VIDEO ASSET",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+        return
+    }
+
+    val url = remember(pathOrUri) {
+        if (pathOrUri.startsWith("file://")) NSURL.URLWithString(pathOrUri)!! else NSURL.fileURLWithPath(pathOrUri)
+    }
+    val player = remember(pathOrUri) { AVPlayer(uRL = url) }
+
+    LaunchedEffect(isPlaying) {
+        if (isPlaying) player.play() else player.pause()
+    }
+    LaunchedEffect(isMuted) {
+        player.muted = isMuted
+    }
+    DisposableEffect(pathOrUri) {
+        onDispose { player.pause() }
+    }
+
+    UIKitView(
+        factory = {
+            AVPlayerViewController().apply {
+                this.player = player
+                this.showsPlaybackControls = false
+            }.view
+        },
+        modifier = modifier.fillMaxSize()
+    )
+}

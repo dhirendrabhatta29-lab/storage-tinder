@@ -26,15 +26,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.storagetinder.app.engine.SessionUiState
 import com.storagetinder.app.model.FolderSource
+import com.storagetinder.app.ui.components.LiquidGlassPanel
 import com.storagetinder.app.ui.theme.LocalExtendedColors
 
 @Composable
@@ -60,14 +61,13 @@ fun SourcesScreen(
                 color = extended.eyebrowColor
             )
             Spacer(Modifier.height(8.dp))
-            // Metro Hero Live Tile: Full Device Access
-            Surface(
+            LiquidGlassPanel(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(onClick = onRequestFullAccess),
                 shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
+                backgroundColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
+                accentBorder = MaterialTheme.colorScheme.primary
             ) {
                 Row(
                     modifier = Modifier.padding(20.dp),
@@ -77,6 +77,7 @@ fun SourcesScreen(
                     Icon(
                         imageVector = Icons.Outlined.PermMedia,
                         contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(38.dp)
                     )
                     Column(modifier = Modifier.weight(1f)) {
@@ -101,14 +102,13 @@ fun SourcesScreen(
         }
 
         item {
-            // Action tile row
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 OutlinedButton(
                     onClick = onPickFolder,
-                    modifier = Modifier.weight(1f).height(52.dp),
+                    modifier = Modifier.weight(1f).height(50.dp),
                     shape = MaterialTheme.shapes.small,
                     border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
                 ) {
@@ -124,11 +124,11 @@ fun SourcesScreen(
                 if (state.selectedFolders.isNotEmpty()) {
                     Button(
                         onClick = onStartSelectedSession,
-                        modifier = Modifier.weight(1f).height(52.dp),
+                        modifier = Modifier.weight(1f).height(50.dp),
                         shape = MaterialTheme.shapes.small,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = extended.keepAccent,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
+                            contentColor = Color.Black
                         )
                     ) {
                         Icon(
@@ -153,10 +153,9 @@ fun SourcesScreen(
 
         if (state.selectedFolders.isEmpty()) {
             item {
-                Surface(
+                LiquidGlassPanel(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surfaceVariant
+                    shape = MaterialTheme.shapes.medium
                 ) {
                     Text(
                         text = "No folders selected yet. Tap 'ADD FOLDER' to target specific directories, or tap 'scan entire device' above.",
@@ -168,11 +167,9 @@ fun SourcesScreen(
             }
         } else {
             items(state.selectedFolders, key = { it.id }) { folder ->
-                Surface(
+                LiquidGlassPanel(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
+                    shape = MaterialTheme.shapes.small
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),

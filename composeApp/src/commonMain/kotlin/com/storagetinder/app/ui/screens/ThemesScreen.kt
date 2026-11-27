@@ -1,6 +1,5 @@
 package com.storagetinder.app.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,7 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.storagetinder.app.ui.components.LiquidGlassPanel
 import com.storagetinder.app.ui.theme.LocalExtendedColors
 import com.storagetinder.app.ui.theme.ThemeCategory
 import com.storagetinder.app.ui.theme.ThemePreset
@@ -50,10 +49,7 @@ fun ThemesScreen(
     ) {
         if (selectedPreset == ThemePreset.MATERIAL_YOU) {
             item {
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surfaceVariant
-                ) {
+                LiquidGlassPanel(shape = MaterialTheme.shapes.medium) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -108,27 +104,19 @@ private fun ThemeTile(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
-    Surface(
+    LiquidGlassPanel(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(
-            width = if (isSelected) 2.dp else 1.dp,
-            color = if (isSelected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-            }
-        )
+        borderWidth = if (isSelected) 2.dp else 1.dp,
+        accentBorder = if (isSelected) MaterialTheme.colorScheme.primary else null
     ) {
         Row(
             modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Color swatch bar
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 ColorSwatch(preset.previewBg)
                 ColorSwatch(preset.previewAccent)

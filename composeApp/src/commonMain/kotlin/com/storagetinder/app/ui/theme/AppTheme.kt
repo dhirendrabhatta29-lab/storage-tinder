@@ -50,7 +50,7 @@ enum class ThemePreset(
     ),
     METRO_COBALT(
         title = "metro cobalt",
-        subtitle = "windows phone 8 pitch black with cobalt tiles and 0dp sharp edges",
+        subtitle = "windows phone obsidian glass with cobalt live tiles",
         category = ThemeCategory.METRO_ZUNE,
         previewBg = Color(0xFF000000),
         previewAccent = Color(0xFF0078D7),
@@ -61,7 +61,7 @@ enum class ThemePreset(
     ),
     METRO_CRIMSON(
         title = "metro crimson",
-        subtitle = "windows phone high-contrast obsidian & crimson accent",
+        subtitle = "windows phone high-contrast glass & crimson accent",
         category = ThemeCategory.METRO_ZUNE,
         previewBg = Color(0xFF000000),
         previewAccent = Color(0xFFE51400),
@@ -72,7 +72,7 @@ enum class ThemePreset(
     ),
     ZUNE_MAGENTA(
         title = "zune magenta",
-        subtitle = "microsoft zune hd signature magenta & warm orange highlights",
+        subtitle = "microsoft zune hd liquid glass magenta & warm orange",
         category = ThemeCategory.METRO_ZUNE,
         previewBg = Color(0xFF0B0B0B),
         previewAccent = Color(0xFFEC008C),
@@ -143,6 +143,10 @@ data class ExtendedColors(
     val keepAccent: Color,
     val trashAccent: Color,
     val tileSurface: Color,
+    val glassSurface: Color,
+    val glassBorderTop: Color,
+    val glassBorderBottom: Color,
+    val glassTint: Color,
     val eyebrowColor: Color,
     val isMetroSharp: Boolean,
     val isRicingMonospaceMeta: Boolean,
@@ -151,13 +155,17 @@ data class ExtendedColors(
 
 val LocalExtendedColors = staticCompositionLocalOf {
     ExtendedColors(
-        keepAccent = Color(0xFF00ABA9),
-        trashAccent = Color(0xFFE51400),
+        keepAccent = Color(0xFF00C896),
+        trashAccent = Color(0xFFF15A24),
         tileSurface = Color(0xFF161616),
+        glassSurface = Color(0x99161616),
+        glassBorderTop = Color(0x3DFFFFFF),
+        glassBorderBottom = Color(0x12FFFFFF),
+        glassTint = Color(0x22EC008C),
         eyebrowColor = Color(0xFFAAAAAA),
         isMetroSharp = true,
         isRicingMonospaceMeta = false,
-        cardCornerRadius = 0.dp
+        cardCornerRadius = 10.dp
     )
 }
 
@@ -175,31 +183,36 @@ fun StorageTinderTheme(
 
     val colorScheme = dynamicScheme ?: resolveStaticColorScheme(preset, darkTheme)
 
+    val isLight = preset == ThemePreset.MATERIAL_YOU && !darkTheme
     val extended = ExtendedColors(
         keepAccent = preset.previewKeep,
         trashAccent = preset.previewTrash,
         tileSurface = colorScheme.surfaceVariant,
+        glassSurface = colorScheme.surfaceVariant.copy(alpha = if (isLight) 0.72f else 0.56f),
+        glassBorderTop = if (isLight) Color.White.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.24f),
+        glassBorderBottom = if (isLight) colorScheme.onSurface.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.06f),
+        glassTint = colorScheme.primary.copy(alpha = 0.14f),
         eyebrowColor = colorScheme.onSurfaceVariant,
         isMetroSharp = preset.isMetroSharp,
         isRicingMonospaceMeta = preset.isRicingMonospaceMeta,
-        cardCornerRadius = if (preset.isMetroSharp) 0.dp else 18.dp
+        cardCornerRadius = if (preset.isMetroSharp) 10.dp else 24.dp
     )
 
     val shapes = if (preset.isMetroSharp) {
         Shapes(
-            extraSmall = RoundedCornerShape(0.dp),
-            small = RoundedCornerShape(0.dp),
-            medium = RoundedCornerShape(0.dp),
-            large = RoundedCornerShape(0.dp),
-            extraLarge = RoundedCornerShape(0.dp)
+            extraSmall = RoundedCornerShape(4.dp),
+            small = RoundedCornerShape(6.dp),
+            medium = RoundedCornerShape(10.dp),
+            large = RoundedCornerShape(12.dp),
+            extraLarge = RoundedCornerShape(16.dp)
         )
     } else {
         Shapes(
-            extraSmall = RoundedCornerShape(4.dp),
-            small = RoundedCornerShape(8.dp),
-            medium = RoundedCornerShape(14.dp),
-            large = RoundedCornerShape(20.dp),
-            extraLarge = RoundedCornerShape(26.dp)
+            extraSmall = RoundedCornerShape(8.dp),
+            small = RoundedCornerShape(12.dp),
+            medium = RoundedCornerShape(18.dp),
+            large = RoundedCornerShape(24.dp),
+            extraLarge = RoundedCornerShape(30.dp)
         )
     }
 
@@ -208,21 +221,21 @@ fun StorageTinderTheme(
         displaySmall = TextStyle(
             fontFamily = FontFamily.SansSerif,
             fontWeight = FontWeight.Light,
-            fontSize = 38.sp,
-            lineHeight = 42.sp,
+            fontSize = 36.sp,
+            lineHeight = 40.sp,
             letterSpacing = (-1.0).sp
         ),
         headlineMedium = TextStyle(
             fontFamily = FontFamily.SansSerif,
             fontWeight = FontWeight.Light,
-            fontSize = 28.sp,
-            lineHeight = 32.sp,
+            fontSize = 26.sp,
+            lineHeight = 30.sp,
             letterSpacing = (-0.5).sp
         ),
         titleLarge = TextStyle(
             fontFamily = FontFamily.SansSerif,
             fontWeight = FontWeight.SemiBold,
-            fontSize = 20.sp,
+            fontSize = 19.sp,
             lineHeight = 24.sp
         ),
         titleMedium = TextStyle(
@@ -293,12 +306,12 @@ private fun resolveStaticColorScheme(preset: ThemePreset, darkTheme: Boolean): C
             onPrimary = Color.White,
             secondary = Color(0xFF00ABA9),
             onSecondary = Color.White,
-            background = Color(0xFF000000),
+            background = Color(0xFF05070B),
             onBackground = Color(0xFFFFFFFF),
-            surface = Color(0xFF111111),
+            surface = Color(0xFF10141C),
             onSurface = Color(0xFFFFFFFF),
-            surfaceVariant = Color(0xFF1C1C1C),
-            onSurfaceVariant = Color(0xFFA6A6A6),
+            surfaceVariant = Color(0xFF1A2230),
+            onSurfaceVariant = Color(0xFFA6B4C8),
             error = Color(0xFFE51400)
         )
 
@@ -307,12 +320,12 @@ private fun resolveStaticColorScheme(preset: ThemePreset, darkTheme: Boolean): C
             onPrimary = Color.White,
             secondary = Color(0xFFFA6800),
             onSecondary = Color.White,
-            background = Color(0xFF000000),
+            background = Color(0xFF070506),
             onBackground = Color(0xFFFFFFFF),
-            surface = Color(0xFF121212),
+            surface = Color(0xFF141012),
             onSurface = Color(0xFFFFFFFF),
-            surfaceVariant = Color(0xFF1F1F1F),
-            onSurfaceVariant = Color(0xFFA8A8A8),
+            surfaceVariant = Color(0xFF221A1D),
+            onSurfaceVariant = Color(0xFFBBA8AD),
             error = Color(0xFFE51400)
         )
 
@@ -321,12 +334,12 @@ private fun resolveStaticColorScheme(preset: ThemePreset, darkTheme: Boolean): C
             onPrimary = Color.White,
             secondary = Color(0xFFF15A24),
             onSecondary = Color.White,
-            background = Color(0xFF0B0B0B),
+            background = Color(0xFF09070B),
             onBackground = Color(0xFFF6F6F6),
-            surface = Color(0xFF161616),
+            surface = Color(0xFF15121A),
             onSurface = Color(0xFFF6F6F6),
-            surfaceVariant = Color(0xFF222222),
-            onSurfaceVariant = Color(0xFFB3B3B3),
+            surfaceVariant = Color(0xFF231D2A),
+            onSurfaceVariant = Color(0xFFB8B0C2),
             error = Color(0xFFF15A24)
         )
 

@@ -138,4 +138,32 @@ class StorageTinderCoreTest {
         assertTrue(ThemePreset.entries.any { it == ThemePreset.ZUNE_MAGENTA })
         assertTrue(ThemePreset.entries.any { it == ThemePreset.CATPPUCCIN_MOCHA })
     }
+
+    @Test
+    fun rememberFoldersSettingRoundTripsSavedFolders() {
+        val tempDir = Files.createTempDirectory("storage-tinder-prefs-test")
+        try {
+            val repo = PlatformMediaRepository()
+            val prevSetting = repo.isRememberFoldersEnabled()
+            val prevSaved = repo.loadSavedFolders()
+            try {
+                val folder = FolderSource(
+                    id = tempDir.toString(),
+                    name = "PrefsTest",
+                    pathOrUri = tempDir.toString()
+                )
+                repo.setRememberFoldersEnabled(true)
+                assertTrue(repo.isRememberFoldersEnabled())
+                repo.saveFolders(listOf(folder))
+                val loaded = repo.loadSavedFolders()
+                assertEquals(1, loaded.size)
+                assertEquals("PrefsTest", loaded.first().name)
+            } finally {
+                repo.setRememberFoldersEnabled(prevSetting)
+                repo.saveFolders(prevSaved)
+            }
+        } finally {
+            tempDir.toFile().deleteRecursively()
+        }
+    }
 }

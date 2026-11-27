@@ -3,14 +3,19 @@ package com.storagetinder.app.platform
 import android.Manifest
 import android.app.Activity
 import android.content.ContentUris
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.Settings
+import android.view.HapticFeedbackConstants
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
@@ -19,7 +24,9 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.core.content.ContextCompat
 import com.storagetinder.app.model.DeleteResult
 import com.storagetinder.app.model.FolderSource
@@ -30,11 +37,48 @@ import com.storagetinder.media.MediaFileMetadataHelper
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.nio.file.Paths
 
 actual class PlatformMediaRepository(
     private val activity: ComponentActivity
 ) {
+    actual val supportsRootAccess: Boolean = true
+    actual val defaultRememberFolders: Boolean = true
+
+    private val prefs by lazy {
+        activity.getSharedPreferences("storage_tinder_prefs", Context.MODE_PRIVATE)
+    }
+
+    actual fun isRememberFoldersEnabled(): Boolean =
+        prefs.getBoolean("remember_folders", defaultRememberFolders)
+
+    actual fun setRememberFoldersEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("remember_folders", enabled).apply()
+    }
+
+    actual fun loadSavedFolders(): List<FolderSource> {
+        val raw = prefs.getString("saved_folders", null) ?: return emptyList()
+        return raw.lines()
+            .filter { it.isNotBlank() }
+            .mapNotNull { line ->
+                val parts = line.split('\t')
+                if (parts.size >= 3) {
+                    FolderSource(id = parts[0], name = parts[1], pathOrUri = parts[2])
+                } else null
+            }
+    }
+
+    actual fun saveFolders(folders: List<FolderSource>) {
+        val encoded = folders.joinToString("\n") { f ->
+            "${f.id.replace('\t', ' ')}\t${f.name.replace('\t', ' ')}\t${f.pathOrUri.replace('\t', ' ')}"
+        }
+        prefs.edit().putString("saved_folders", encoded).apply()
+    }
+
+    @Volatile
+    private var rootModeEnabled: Boolean = false
+
     private var folderPickerDeferred: CompletableDeferred<Uri?>? = null
     private var permissionDeferred: CompletableDeferred<Boolean>? = null
     private var manageStorageDeferred: CompletableDeferred<Boolean>? = null
@@ -78,6 +122,21 @@ actual class PlatformMediaRepository(
             deleteRequestDeferred?.complete(result.resultCode == Activity.RESULT_OK)
             deleteRequestDeferred = null
         }
+
+    actual suspend fun checkAndRequestRootAccess(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val proc = ProcessBuilder("su", "-c", "id").redirectErrorStream(true).start()
+            val out = proc.inputStream.bufferedReader().readText()
+            val code = proc.waitFor()
+            code == 0 && out.contains("uid=0")
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    actual fun setRootModeEnabled(enabled: Boolean) {
+        rootModeEnabled = enabled
+    }
 
     actual suspend fun hasFullStorageAccess(): Boolean {
         val hasMediaPerms = hasMediaPermissions()
@@ -230,20 +289,21 @@ actual class PlatformMediaRepository(
 
     actual suspend fun scanAllDeviceMedia(): List<MediaItem> =
         withContext(Dispatchers.IO) {
-            if (!hasMediaPermissions()) {
+            if (!hasMediaPermissions() && !rootModeEnabled) {
                 return@withContext emptyList()
             }
             val collected = mutableListOf<MediaItem>()
-            collected += queryMediaStore(
-                collectionUri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                type = MediaType.IMAGE
-            )
-            collected += queryMediaStore(
-                collectionUri = MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-                type = MediaType.VIDEO
-            )
+            if (hasMediaPermissions()) {
+                collected += queryMediaStore(
+                    collectionUri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    type = MediaType.IMAGE
+                )
+                collected += queryMediaStore(
+                    collectionUri = MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                    type = MediaType.VIDEO
+                )
+            }
 
-            // If full external storage access is granted, also scan arbitrary folders like Download
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()) {
                 val extRoot = Environment.getExternalStorageDirectory()
                 if (extRoot != null && extRoot.exists()) {
@@ -264,8 +324,50 @@ actual class PlatformMediaRepository(
                     }
                 }
             }
+
+            // Root-powered scan of Android/media (WhatsApp, Telegram, etc.) & protected folders
+            if (rootModeEnabled) {
+                collected += scanProtectedFoldersViaRoot(collected)
+            }
+
             collected.distinctBy { it.id }
         }
+
+    private fun scanProtectedFoldersViaRoot(existing: List<MediaItem>): List<MediaItem> {
+        val extras = mutableListOf<MediaItem>()
+        try {
+            val cmd = "find /storage/emulated/0/Android/media -type f 2>/dev/null"
+            val proc = ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start()
+            val lines = proc.inputStream.bufferedReader().readLines()
+            proc.waitFor()
+            val existingKeys = existing.map { "${it.name}:${it.sizeBytes}" }.toHashSet()
+
+            for (rawPath in lines) {
+                val path = rawPath.trim()
+                if (path.isEmpty()) continue
+                val nioPath = runCatching { Paths.get(path) }.getOrNull() ?: continue
+                if (!MediaFileMetadataHelper.isSupportedMediaFile(nioPath)) continue
+                val file = File(path)
+                val name = file.name
+                val size = if (file.exists()) file.length() else 0L
+                val key = "$name:$size"
+                if (key in existingKeys) continue
+                existingKeys += key
+                val kind = MediaFileMetadataHelper.detectMediaKind(nioPath)
+                extras += MediaItem(
+                    id = path,
+                    name = name,
+                    pathOrUri = path,
+                    folderName = file.parentFile?.name ?: "Protected",
+                    type = if (kind == MediaFileMetadataHelper.KIND_VIDEO) MediaType.VIDEO else MediaType.IMAGE,
+                    sizeBytes = size,
+                    dateModifiedMs = if (file.exists()) file.lastModified() else 0L
+                )
+            }
+        } catch (_: Throwable) {
+        }
+        return extras
+    }
 
     private fun queryMediaStore(collectionUri: Uri, type: MediaType): List<MediaItem> {
         val items = mutableListOf<MediaItem>()
@@ -310,18 +412,93 @@ actual class PlatformMediaRepository(
         return items
     }
 
+    private fun resolveFilePath(item: MediaItem): String? {
+        if (!item.pathOrUri.startsWith("content://")) return item.pathOrUri
+        return try {
+            val uri = Uri.parse(item.pathOrUri)
+            activity.contentResolver.query(
+                uri,
+                arrayOf(MediaStore.MediaColumns.DATA),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val col = cursor.getColumnIndex(MediaStore.MediaColumns.DATA)
+                    if (col >= 0) cursor.getString(col) else null
+                } else null
+            }
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
     actual suspend fun permanentlyDelete(items: List<MediaItem>): DeleteResult {
         if (items.isEmpty()) {
             return DeleteResult(0, 0, 0L, "Nothing to delete.")
         }
 
-        val fileItems = items.filter { !it.pathOrUri.startsWith("content://") }
-        val contentItems = items.filter { it.pathOrUri.startsWith("content://") }
-
         var deletedCount = 0
         var failedCount = 0
         var freedBytes = 0L
         val failedIds = mutableSetOf<String>()
+        var remainingItems = items
+
+        // If Root Mode is active, perform silent direct batch deletion via su
+        if (rootModeEnabled) {
+            val resolvedPairs = items.map { it to resolveFilePath(it) }
+            val rootTargets = resolvedPairs.filter { it.second != null }
+            val unresolved = resolvedPairs.filter { it.second == null }.map { it.first }
+
+            if (rootTargets.isNotEmpty()) {
+                val rootOutcome = withContext(Dispatchers.IO) {
+                    var okCount = 0
+                    var bytes = 0L
+                    val failedRoot = mutableListOf<MediaItem>()
+                    // Delete in chunks to stay well under shell ARG_MAX
+                    rootTargets.chunked(25).forEach { chunk ->
+                        val quoted = chunk.joinToString(" ") { pair ->
+                            "'" + pair.second!!.replace("'", "'\\''") + "'"
+                        }
+                        val proc = ProcessBuilder("su", "-c", "rm -f $quoted").start()
+                        val code = proc.waitFor()
+                        if (code == 0) {
+                            chunk.forEach { (item, path) ->
+                                // Also clean MediaStore index if it was a content:// URI
+                                if (item.pathOrUri.startsWith("content://")) {
+                                    runCatching {
+                                        activity.contentResolver.delete(Uri.parse(item.pathOrUri), null, null)
+                                    }
+                                }
+                                if (!File(path!!).exists()) {
+                                    okCount++
+                                    bytes += item.sizeBytes
+                                } else {
+                                    failedRoot += item
+                                }
+                            }
+                        } else {
+                            failedRoot += chunk.map { it.first }
+                        }
+                    }
+                    Triple(okCount, bytes, failedRoot)
+                }
+                deletedCount += rootOutcome.first
+                freedBytes += rootOutcome.second
+                remainingItems = unresolved + rootOutcome.third
+            }
+            if (remainingItems.isEmpty()) {
+                return DeleteResult(
+                    deletedCount = deletedCount,
+                    failedCount = 0,
+                    freedBytes = freedBytes,
+                    message = "Root deleted $deletedCount item(s) silently (${formatByteSize(freedBytes)} freed)."
+                )
+            }
+        }
+
+        val fileItems = remainingItems.filter { !it.pathOrUri.startsWith("content://") }
+        val contentItems = remainingItems.filter { it.pathOrUri.startsWith("content://") }
 
         if (fileItems.isNotEmpty()) {
             val report = withContext(Dispatchers.IO) {
@@ -445,4 +622,46 @@ actual fun platformDynamicColorScheme(darkTheme: Boolean): ColorScheme? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
     val context = LocalContext.current
     return if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+}
+
+@Composable
+actual fun rememberPlatformHaptics(): (HapticKind) -> Unit {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val vibrator = remember(context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            context.getSystemService(VibratorManager::class.java)?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            context.getSystemService(Vibrator::class.java)
+        }
+    }
+
+    return remember(vibrator, view) {
+        { kind ->
+            val didVibrate = try {
+                if (vibrator != null && vibrator.hasVibrator() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val effectId = when (kind) {
+                        HapticKind.THRESHOLD_TICK -> VibrationEffect.EFFECT_TICK
+                        HapticKind.SWIPE_KEEP -> VibrationEffect.EFFECT_CLICK
+                        HapticKind.SWIPE_TRASH -> VibrationEffect.EFFECT_HEAVY_CLICK
+                    }
+                    vibrator.vibrate(VibrationEffect.createPredefined(effectId))
+                    true
+                } else {
+                    false
+                }
+            } catch (_: Throwable) {
+                false
+            }
+            if (!didVibrate) {
+                val constant = when (kind) {
+                    HapticKind.THRESHOLD_TICK -> HapticFeedbackConstants.CLOCK_TICK
+                    HapticKind.SWIPE_KEEP -> HapticFeedbackConstants.CONTEXT_CLICK
+                    HapticKind.SWIPE_TRASH -> HapticFeedbackConstants.LONG_PRESS
+                }
+                view.performHapticFeedback(constant)
+            }
+        }
+    }
 }

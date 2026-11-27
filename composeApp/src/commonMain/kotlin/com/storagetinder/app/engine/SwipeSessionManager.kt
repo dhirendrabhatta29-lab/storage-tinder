@@ -26,6 +26,7 @@ private data class SwipeRecord(
 
 data class SessionUiState(
     val currentDeck: List<MediaItem> = emptyList(),
+    val prefetchQueue: List<MediaItem> = emptyList(),
     val stagingBin: List<MediaItem> = emptyList(),
     val keptCount: Int = 0,
     val remainingCount: Int = 0,
@@ -36,10 +37,18 @@ data class SessionUiState(
     val accessMode: AccessMode = AccessMode.SELECTED_FOLDERS,
     val hasFullAccess: Boolean = false,
     val selectedFolders: List<FolderSource> = emptyList(),
+    val supportsRootAccess: Boolean = false,
+    val rootModeEnabled: Boolean = false,
+    val rootAccessGranted: Boolean = false,
+    val rememberFolders: Boolean = false,
+    val hapticsEnabled: Boolean = true,
+    val autoPlayVideos: Boolean = true,
+    val muteVideosByDefault: Boolean = false,
     val lastStatusMessage: String? = null
 ) {
     val stagedBytes: Long get() = stagingBin.sumOf { it.sizeBytes }
     val reviewedCount: Int get() = (totalInSession - remainingCount).coerceAtLeast(0)
+    val currentItem: MediaItem? get() = currentDeck.firstOrNull()
 }
 
 class SwipeSessionManager(
@@ -49,15 +58,106 @@ class SwipeSessionManager(
 ) {
     private val queue = ShuffleQueue(random)
     private val undoStack = ArrayDeque<SwipeRecord>()
+    private var hasInitialized = false
 
-    private val _state = MutableStateFlow(SessionUiState())
+    private val _state = MutableStateFlow(
+        SessionUiState(
+            supportsRootAccess = repository.supportsRootAccess,
+            rememberFolders = repository.isRememberFoldersEnabled()
+        )
+    )
     val state: StateFlow<SessionUiState> = _state.asStateFlow()
+
+    fun initializeSession() {
+        refreshAccessState()
+        if (hasInitialized) return
+        hasInitialized = true
+        val remember = repository.isRememberFoldersEnabled()
+        _state.update { it.copy(rememberFolders = remember) }
+        if (remember) {
+            val saved = repository.loadSavedFolders()
+            if (saved.isNotEmpty()) {
+                _state.update {
+                    it.copy(
+                        selectedFolders = saved,
+                        accessMode = AccessMode.SELECTED_FOLDERS
+                    )
+                }
+                loadFromSelectedFolders()
+            }
+        }
+    }
+
+    fun toggleRememberFolders(enabled: Boolean) {
+        repository.setRememberFoldersEnabled(enabled)
+        if (enabled) {
+            repository.saveFolders(_state.value.selectedFolders)
+        } else {
+            repository.saveFolders(emptyList())
+        }
+        _state.update {
+            it.copy(
+                rememberFolders = enabled,
+                lastStatusMessage = if (enabled) {
+                    "Attached folders will stay saved across restarts."
+                } else {
+                    "Cleared saved folders. Folders will reset on next launch."
+                }
+            )
+        }
+    }
 
     fun refreshAccessState() {
         scope.launch {
             val granted = repository.hasFullStorageAccess()
-            _state.update { it.copy(hasFullAccess = granted) }
+            _state.update {
+                it.copy(
+                    hasFullAccess = granted,
+                    supportsRootAccess = repository.supportsRootAccess
+                )
+            }
         }
+    }
+
+    fun toggleRootMode(enabled: Boolean) {
+        if (!repository.supportsRootAccess) return
+        if (!enabled) {
+            repository.setRootModeEnabled(false)
+            _state.update {
+                it.copy(
+                    rootModeEnabled = false,
+                    lastStatusMessage = "Root mode disabled. Using standard Android storage APIs."
+                )
+            }
+            return
+        }
+        scope.launch {
+            val granted = repository.checkAndRequestRootAccess()
+            repository.setRootModeEnabled(granted)
+            _state.update {
+                it.copy(
+                    rootAccessGranted = granted,
+                    rootModeEnabled = granted,
+                    lastStatusMessage = if (granted) {
+                        "Root access granted (uid=0). Silent batch delete & hidden folder scanning enabled."
+                    } else {
+                        "Root access denied or su binary not available on this device."
+                    }
+                )
+            }
+        }
+    }
+
+    fun toggleHaptics(enabled: Boolean) {
+        _state.update { it.copy(hapticsEnabled = enabled) }
+    }
+
+    fun toggleAutoPlayVideos(enabled: Boolean) {
+        _state.update { it.copy(autoPlayVideos = enabled) }
+    }
+
+    fun toggleMuteVideosByDefault(enabled: Boolean) {
+        _state.update { it.copy(muteVideosByDefault = enabled) }
     }
 
     fun requestFullAccessAndScan() {
@@ -97,6 +197,9 @@ class SwipeSessionManager(
                 return@launch
             }
             val updated = currentFolders + picked
+            if (_state.value.rememberFolders) {
+                repository.saveFolders(updated)
+            }
             _state.update {
                 it.copy(
                     selectedFolders = updated,
@@ -110,6 +213,9 @@ class SwipeSessionManager(
 
     fun removeFolder(folder: FolderSource) {
         val updated = _state.value.selectedFolders.filterNot { it.id == folder.id }
+        if (_state.value.rememberFolders) {
+            repository.saveFolders(updated)
+        }
         _state.update {
             it.copy(
                 selectedFolders = updated,
@@ -122,6 +228,7 @@ class SwipeSessionManager(
             _state.update {
                 it.copy(
                     currentDeck = emptyList(),
+                    prefetchQueue = emptyList(),
                     remainingCount = 0,
                     totalInSession = 0,
                     keptCount = 0,
@@ -185,7 +292,8 @@ class SwipeSessionManager(
         _state.update {
             it.copy(
                 selectedFolders = folders,
-                currentDeck = queue.peekNext(3),
+                currentDeck = queue.peekNext(1),
+                prefetchQueue = queue.peekNext(6),
                 stagingBin = emptyList(),
                 keptCount = 0,
                 remainingCount = queue.remainingCount(),
@@ -211,7 +319,8 @@ class SwipeSessionManager(
         undoStack.clear()
         _state.update {
             it.copy(
-                currentDeck = queue.peekNext(3),
+                currentDeck = queue.peekNext(1),
+                prefetchQueue = queue.peekNext(6),
                 keptCount = 0,
                 remainingCount = queue.remainingCount(),
                 totalInSession = activeItems.size,
@@ -229,7 +338,8 @@ class SwipeSessionManager(
         undoStack.addLast(SwipeRecord(top, SwipeDirection.RIGHT_KEEP))
         _state.update {
             it.copy(
-                currentDeck = queue.peekNext(3),
+                currentDeck = queue.peekNext(1),
+                prefetchQueue = queue.peekNext(6),
                 keptCount = it.keptCount + 1,
                 remainingCount = queue.remainingCount(),
                 canUndo = undoStack.isNotEmpty(),
@@ -243,7 +353,8 @@ class SwipeSessionManager(
         undoStack.addLast(SwipeRecord(top, SwipeDirection.LEFT_TRASH))
         _state.update {
             it.copy(
-                currentDeck = queue.peekNext(3),
+                currentDeck = queue.peekNext(1),
+                prefetchQueue = queue.peekNext(6),
                 stagingBin = it.stagingBin + top,
                 remainingCount = queue.remainingCount(),
                 canUndo = undoStack.isNotEmpty(),
@@ -268,7 +379,8 @@ class SwipeSessionManager(
                 current.keptCount
             }
             current.copy(
-                currentDeck = queue.peekNext(3),
+                currentDeck = queue.peekNext(1),
+                prefetchQueue = queue.peekNext(6),
                 stagingBin = updatedBin,
                 keptCount = updatedKept,
                 remainingCount = queue.remainingCount(),
@@ -284,7 +396,8 @@ class SwipeSessionManager(
         queue.reinsertAtFront(item)
         _state.update {
             it.copy(
-                currentDeck = queue.peekNext(3),
+                currentDeck = queue.peekNext(1),
+                prefetchQueue = queue.peekNext(6),
                 stagingBin = it.stagingBin.filterNot { binned -> binned.id == item.id },
                 remainingCount = queue.remainingCount(),
                 lastStatusMessage = "Restored '${item.name}' back to deck."
@@ -298,7 +411,8 @@ class SwipeSessionManager(
         queue.reinsertManyAndShuffle(binItems)
         _state.update {
             it.copy(
-                currentDeck = queue.peekNext(3),
+                currentDeck = queue.peekNext(1),
+                prefetchQueue = queue.peekNext(6),
                 stagingBin = emptyList(),
                 remainingCount = queue.remainingCount(),
                 lastStatusMessage = "Restored ${binItems.size} item(s) and reshuffled."
@@ -311,7 +425,8 @@ class SwipeSessionManager(
         queue.reshuffleRemaining()
         _state.update {
             it.copy(
-                currentDeck = queue.peekNext(3),
+                currentDeck = queue.peekNext(1),
+                prefetchQueue = queue.peekNext(6),
                 lastStatusMessage = "Reshuffled ${queue.remainingCount()} remaining items."
             )
         }

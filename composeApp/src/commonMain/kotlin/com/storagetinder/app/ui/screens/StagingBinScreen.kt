@@ -1,6 +1,5 @@
 package com.storagetinder.app.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,7 +27,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,11 +40,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.SubcomposeAsyncImage
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
 import com.storagetinder.app.engine.SessionUiState
 import com.storagetinder.app.model.MediaItem
 import com.storagetinder.app.model.MediaType
 import com.storagetinder.app.model.formatByteSize
+import com.storagetinder.app.ui.components.LiquidGlassPanel
 import com.storagetinder.app.ui.theme.LocalExtendedColors
 
 @Composable
@@ -65,16 +66,10 @@ fun StagingBinScreen(
             .fillMaxSize()
             .padding(horizontal = 20.dp)
     ) {
-        // Summary Banner
-        Surface(
+        LiquidGlassPanel(
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            border = BorderStroke(
-                1.dp,
-                if (state.stagingBin.isNotEmpty()) extended.trashAccent.copy(alpha = 0.6f)
-                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-            )
+            accentBorder = if (state.stagingBin.isNotEmpty()) extended.trashAccent else null
         ) {
             Column(
                 modifier = Modifier.padding(18.dp),
@@ -224,24 +219,24 @@ private fun BinMediaTile(
     item: MediaItem,
     onRestore: () -> Unit
 ) {
-    Surface(
-        shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
-    ) {
+    val platformContext = LocalPlatformContext.current
+    LiquidGlassPanel(shape = MaterialTheme.shapes.small) {
         Column {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(1.1f)
-                    .background(MaterialTheme.colorScheme.surface),
+                    .background(Color.Black.copy(alpha = 0.35f)),
                 contentAlignment = Alignment.Center
             ) {
                 if (item.type == MediaType.IMAGE) {
-                    SubcomposeAsyncImage(
-                        model = item.pathOrUri,
+                    AsyncImage(
+                        model = ImageRequest.Builder(platformContext)
+                            .data(item.pathOrUri)
+                            .size(400, 400)
+                            .build(),
                         contentDescription = item.name,
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
@@ -256,7 +251,7 @@ private fun BinMediaTile(
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .background(Color.Black.copy(alpha = 0.72f))
+                        .background(Color.Black.copy(alpha = 0.65f))
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Text(
