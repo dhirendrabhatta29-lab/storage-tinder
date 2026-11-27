@@ -104,6 +104,7 @@ fun SwipeScreen(
         ) {
             if (state.totalInSession > 0) {
                 val progress = state.reviewedCount.toFloat() / state.totalInSession.coerceAtLeast(1)
+                Spacer(Modifier.height(10.dp))
                 Column(
                     modifier = Modifier
                         .widthIn(max = 560.dp)
@@ -116,7 +117,7 @@ fun SwipeScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "${state.reviewedCount} / ${state.totalInSession} · shuffled",
+                            text = "${state.reviewedCount}/${state.totalInSession}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
                         )
@@ -138,7 +139,7 @@ fun SwipeScreen(
                         trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
                     )
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
             }
 
             Box(
