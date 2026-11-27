@@ -1,0 +1,161 @@
+name: Publish Multi-Platform Packages
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Build Android Debug & Release APKs
+        run: ./gradlew :composeApp:assembleDebug :composeApp:assembleRelease
+
+      - name: Stage Android artifacts
+        run: |
+          mkdir -p dist-android
+          cp composeApp/build/outputs/apk/debug/composeApp-debug.apk dist-android/StorageTinder-android-debug.apk
+          cp composeApp/build/outputs/apk/release/composeApp-release-unsigned.apk dist-android/StorageTinder-android-release-unsigned.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-android
+          path: dist-android/*
+
+  build-windows:
+    name: Build Windows Installer & Portable
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Package Windows MSI & Distributable
+        run: .\gradlew.bat :composeApp:packageMsi :composeApp:createDistributable
+
+      - name: Stage Windows artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-windows | Out-Null
+          Get-ChildItem "composeApp/build/compose/binaries/main/msi" -Filter "*.msi" | Copy-Item -Destination dist-windows/
+          Compress-Archive -Path "composeApp/build/compose/binaries/main/app/StorageTinder/*" -DestinationPath "dist-windows/StorageTinder-windows-portable.zip" -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-windows
+          path: dist-windows/*
+
+  build-macos:
+    name: Build macOS DMG
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Package macOS DMG
+        run: ./gradlew :composeApp:packageDmg
+
+      - name: Stage macOS artifacts
+        run: |
+          mkdir -p dist-macos
+          cp composeApp/build/compose/binaries/main/dmg/*.dmg dist-macos/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-macos
+          path: dist-macos/*
+
+  build-ios:
+    name: Build iOS XCFramework
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Assemble iOS Release XCFramework
+        run: ./gradlew :composeApp:assembleComposeAppReleaseXCFramework
+
+      - name: Stage iOS XCFramework & Xcode wrapper
+        run: |
+          mkdir -p dist-ios/bundle
+          cp -R composeApp/build/XCFrameworks/release/ComposeApp.xcframework dist-ios/bundle/
+          cp -R iosApp dist-ios/bundle/
+          (cd dist-ios/bundle && zip -r ../StorageTinder-ios-xcframework.zip ComposeApp.xcframework iosApp)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-ios
+          path: dist-ios/StorageTinder-ios-xcframework.zip
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-android, build-windows, build-macos, build-ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download all platform packages
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Collect release files
+        run: |
+          mkdir -p release-files
+          find artifacts -type f -exec cp {} release-files/ \;
+          ls -lh release-files
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release-files/*
