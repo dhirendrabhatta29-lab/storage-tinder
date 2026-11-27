@@ -640,13 +640,9 @@ actual fun rememberPlatformHaptics(): (HapticKind) -> Unit {
     return remember(vibrator, view) {
         { kind ->
             val didVibrate = try {
-                if (vibrator != null && vibrator.hasVibrator() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    val effectId = when (kind) {
-                        HapticKind.THRESHOLD_TICK -> VibrationEffect.EFFECT_TICK
-                        HapticKind.SWIPE_KEEP -> VibrationEffect.EFFECT_CLICK
-                        HapticKind.SWIPE_TRASH -> VibrationEffect.EFFECT_HEAVY_CLICK
-                    }
-                    vibrator.vibrate(VibrationEffect.createPredefined(effectId))
+                if (vibrator != null && vibrator.hasVibrator()) {
+                    val effect = buildTactileEffect(vibrator, kind)
+                    vibrator.vibrate(effect)
                     true
                 } else {
                     false
@@ -663,5 +659,70 @@ actual fun rememberPlatformHaptics(): (HapticKind) -> Unit {
                 view.performHapticFeedback(constant)
             }
         }
+    }
+}
+
+private fun buildTactileEffect(vibrator: Vibrator, kind: HapticKind): VibrationEffect {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+        vibrator.areAllPrimitivesSupported(
+            VibrationEffect.Composition.PRIMITIVE_LOW_TICK,
+            VibrationEffect.Composition.PRIMITIVE_TICK,
+            VibrationEffect.Composition.PRIMITIVE_CLICK,
+            VibrationEffect.Composition.PRIMITIVE_THUD
+        )
+    ) {
+        val builder = VibrationEffect.startComposition()
+        when (kind) {
+            HapticKind.THRESHOLD_TICK -> {
+                builder.addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.60f)
+            }
+            HapticKind.SWIPE_KEEP -> {
+                builder
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.55f)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f, 26)
+            }
+            HapticKind.SWIPE_TRASH -> {
+                builder
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.78f)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 1.0f, 22)
+            }
+        }
+        return builder.compose()
+    }
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+        vibrator.areAllPrimitivesSupported(
+            VibrationEffect.Composition.PRIMITIVE_TICK,
+            VibrationEffect.Composition.PRIMITIVE_CLICK,
+            VibrationEffect.Composition.PRIMITIVE_QUICK_FALL
+        )
+    ) {
+        val builder = VibrationEffect.startComposition()
+        when (kind) {
+            HapticKind.THRESHOLD_TICK -> {
+                builder.addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.50f)
+            }
+            HapticKind.SWIPE_KEEP -> {
+                builder
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.55f)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f, 26)
+            }
+            HapticKind.SWIPE_TRASH -> {
+                builder
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.80f)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_FALL, 1.0f, 20)
+            }
+        }
+        return builder.compose()
+    }
+
+    // Amplitude-tuned waveform fallback (API 26+)
+    return when (kind) {
+        HapticKind.THRESHOLD_TICK ->
+            VibrationEffect.createWaveform(longArrayOf(0, 12), intArrayOf(0, 95), -1)
+        HapticKind.SWIPE_KEEP ->
+            VibrationEffect.createWaveform(longArrayOf(0, 14, 24, 20), intArrayOf(0, 130, 0, 235), -1)
+        HapticKind.SWIPE_TRASH ->
+            VibrationEffect.createWaveform(longArrayOf(0, 22, 18, 38), intArrayOf(0, 175, 0, 255), -1)
     }
 }
