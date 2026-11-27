@@ -92,14 +92,12 @@ fun SwipeCardDeck(
     val offsetX = remember { Animatable(0f) }
     val offsetY = remember { Animatable(0f) }
     var isCommitting by remember(currentItem.id) { mutableStateOf(false) }
-    var crossedThreshold by remember(currentItem.id) { mutableStateOf(false) }
     var dragSnapshot by remember(currentItem.id) { mutableFloatStateOf(0f) }
 
     LaunchedEffect(currentItem.id) {
         offsetX.snapTo(0f)
         offsetY.snapTo(0f)
         dragSnapshot = 0f
-        crossedThreshold = false
         isCommitting = false
     }
 
@@ -165,7 +163,6 @@ fun SwipeCardDeck(
                                         onSwipeLeft()
                                     }
                                     else -> {
-                                        crossedThreshold = false
                                         dragSnapshot = 0f
                                         launch {
                                             offsetX.animateTo(
@@ -191,7 +188,6 @@ fun SwipeCardDeck(
                         },
                         onDragCancel = {
                             if (isCommitting) return@detectDragGestures
-                            crossedThreshold = false
                             dragSnapshot = 0f
                             scope.launch {
                                 launch { offsetX.animateTo(0f) }
@@ -205,14 +201,6 @@ fun SwipeCardDeck(
                             val newX = offsetX.value + dragAmount.x
                             val newY = offsetY.value + dragAmount.y * 0.35f
                             dragSnapshot = newX
-
-                            val nowCrossed = abs(newX) >= swipeThresholdPx
-                            if (nowCrossed && !crossedThreshold) {
-                                crossedThreshold = true
-                                if (hapticsEnabled) onHaptic(HapticKind.THRESHOLD_TICK)
-                            } else if (!nowCrossed && crossedThreshold) {
-                                crossedThreshold = false
-                            }
 
                             scope.launch {
                                 offsetX.snapTo(newX)

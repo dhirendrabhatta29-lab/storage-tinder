@@ -9,6 +9,9 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.Settings
@@ -623,18 +626,46 @@ actual fun platformDynamicColorScheme(darkTheme: Boolean): ColorScheme? {
 
 @Composable
 actual fun rememberPlatformHaptics(): (HapticKind) -> Unit {
+    val context = LocalContext.current
     val view = LocalView.current
+    val vibrator = remember(context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            context.getSystemService(VibratorManager::class.java)?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            context.getSystemService(Vibrator::class.java)
+        }
+    }
 
-    return remember(view) {
+    return remember(vibrator, view) {
         { kind ->
-            val constant = when (kind) {
-                HapticKind.THRESHOLD_TICK -> HapticFeedbackConstants.CLOCK_TICK
-                HapticKind.UI_TAP -> HapticFeedbackConstants.KEYBOARD_TAP
-                HapticKind.SWIPE_KEEP -> HapticFeedbackConstants.CONTEXT_CLICK
-                HapticKind.SWIPE_TRASH -> HapticFeedbackConstants.VIRTUAL_KEY
-                HapticKind.DESTRUCTIVE_CONFIRM -> HapticFeedbackConstants.LONG_PRESS
+            when (kind) {
+                HapticKind.THRESHOLD_TICK -> view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                HapticKind.UI_TAP -> view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                HapticKind.SWIPE_KEEP,
+                HapticKind.SWIPE_TRASH,
+                HapticKind.DESTRUCTIVE_CONFIRM -> {
+                    val didVibrate = try {
+                        if (vibrator != null && vibrator.hasVibrator()) {
+                            val (durationMs, amplitude) = when (kind) {
+                                HapticKind.SWIPE_KEEP -> 18L to 125
+                                HapticKind.SWIPE_TRASH -> 26L to 230
+                                HapticKind.DESTRUCTIVE_CONFIRM -> 32L to 255
+                                else -> 18L to 140
+                            }
+                            vibrator.vibrate(VibrationEffect.createOneShot(durationMs, amplitude))
+                            true
+                        } else {
+                            false
+                        }
+                    } catch (_: Throwable) {
+                        false
+                    }
+                    if (!didVibrate) {
+                        view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                    }
+                }
             }
-            view.performHapticFeedback(constant)
         }
     }
 }
