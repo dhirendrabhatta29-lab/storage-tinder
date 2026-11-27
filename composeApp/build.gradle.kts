@@ -81,8 +81,8 @@ android {
         applicationId = "com.storagetinder.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
     }
 
     packaging {
@@ -110,7 +110,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "StorageTinder"
-            packageVersion = "1.1.0"
+            packageVersion = "1.2.0"
             includeAllModules = true
 
             macOS {
